@@ -4,7 +4,15 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import { Capacitor } from '@capacitor/core';
+import {
+  getRedirectResult,
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut,
+  type User,
+} from 'firebase/auth';
 import { auth, googleProvider } from './firebase';
 import {
   ensureUserAccount,
@@ -181,10 +189,22 @@ function EventoraApp() {
   const allDiningOrders = useMemo(() => mergeById(userDining, ownerDining), [userDining, ownerDining]);
   const allInvoices = useMemo(() => mergeById(userInvoices, ownerInvoices), [userInvoices, ownerInvoices]);
 
+  useEffect(() => {
+    if (Capacitor.isNativePlatform()) {
+      void getRedirectResult(auth).catch((err) => {
+        setAuthError(err instanceof Error ? err.message : 'Google sign-in redirect failed.');
+      });
+    }
+  }, []);
+
   const handleGoogleSignIn = async (targetMode: 'guestora' | 'operations' = 'guestora') => {
     setSigningIn(true);
     setAuthError(null);
     try {
+      if (Capacitor.isNativePlatform()) {
+        await signInWithRedirect(auth, googleProvider);
+        return;
+      }
       await signInWithPopup(auth, googleProvider);
       setViewMode(targetMode);
     } catch (err) {

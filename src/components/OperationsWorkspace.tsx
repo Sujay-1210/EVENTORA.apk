@@ -63,6 +63,7 @@ import type {
   UserAccount,
 } from '../types/hospitality';
 import { AccountSettingsPanel } from './AccountSettingsPanel';
+import { apiUrl } from '../utils/api';
 import { downloadOperationalPdfReport, downloadServerCsvReport } from './PdfReportTools';
 import { PWAInstallButton } from './PwaControls';
 import { QrScannerModal } from './QrScannerModal';
@@ -227,7 +228,7 @@ export const OperationsWorkspace: React.FC<OperationsWorkspaceProps> = ({
     setAiBusy(true);
     try {
       const summary = `Organisations: ${organisations.length}, Properties: ${ownedProperties.length}, Total Rooms: ${filteredRooms.length}, Occupied: ${occupiedCount} (${occupancyPct}%), Reservations: ${filteredReservations.length}, Open Service Requests: ${openServices}, Dining Orders: ${diningOrders.length}, Events: ${events.length}, Total Billed Volume: $${totalRevenue}`;
-      const res = await fetch('/api/ai/insights', {
+      const res = await fetch(apiUrl('/api/ai/insights'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

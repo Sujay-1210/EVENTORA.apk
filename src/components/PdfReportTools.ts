@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import type { Invoice } from '../types/hospitality';
 import { formatMoney } from '../data/catalog';
+import { apiUrl } from '../utils/api';
 
 export function downloadInvoicePdf(invoice: Invoice, propertyName?: string): void {
   const doc = new jsPDF();
@@ -94,7 +95,7 @@ export async function downloadServerCsvReport(
   headers: string[],
   rows: (string | number)[][]
 ): Promise<void> {
-  const res = await fetch('/api/export/csv', {
+  const res = await fetch(apiUrl('/api/export/csv'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ filename, headers, rows }),

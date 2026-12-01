@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">EVENTORA</string>
+    <string name="title_activity_main">EVENTORA</string>
+    <string name="package_name">com.eventora.hospitality</string>
+    <string name="custom_url_scheme">com.eventora.hospitality</string>
+</resources>

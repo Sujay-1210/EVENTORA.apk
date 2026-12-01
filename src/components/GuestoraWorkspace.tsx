@@ -54,6 +54,7 @@ import { AccountSettingsPanel } from './AccountSettingsPanel';
 import { downloadInvoicePdf } from './PdfReportTools';
 import { PWAInstallButton } from './PwaControls';
 import { SafeImage } from './SafeImage';
+import { apiUrl } from '../utils/api';
 import { useOnlineStatus } from '../hooks/usePWAInstall';
 
 type GuestTab = 'overview' | 'stays' | 'services' | 'dining' | 'events' | 'folios' | 'concierge' | 'account';
@@ -242,7 +243,7 @@ export const GuestoraWorkspace: React.FC<GuestoraWorkspaceProps> = ({
     if (!inputText) return;
     setAiCatBusy(true);
     try {
-      const res = await fetch('/api/ai/categorize', {
+      const res = await fetch(apiUrl('/api/ai/categorize'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: inputText }),
@@ -322,7 +323,7 @@ export const GuestoraWorkspace: React.FC<GuestoraWorkspaceProps> = ({
       return;
     }
     try {
-      const intentRes = await fetch('/api/payments/intent', {
+      const intentRes = await fetch(apiUrl('/api/payments/intent'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -351,7 +352,7 @@ export const GuestoraWorkspace: React.FC<GuestoraWorkspaceProps> = ({
     setChatInput('');
     setChatBusy(true);
     try {
-      const res = await fetch('/api/ai/concierge', {
+      const res = await fetch(apiUrl('/api/ai/concierge'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
