@@ -1,0 +1,715 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Hardened Primitives
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'isalpha2010@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isNonEmptyStr(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isOptStr(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isStringList(val, maxItems, maxItemLen) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || (val[0] is string && val[0].size() <= maxItemLen));
+    }
+
+    // -------------------------------------------------------------------------
+    // Validation Blueprints (Anti-Update-Gap)
+    // -------------------------------------------------------------------------
+    function isValidUserAccount(data) {
+      return data.keys().hasAll(['uid', 'fullName', 'email', 'role', 'preferredLanguage', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'fullName', 'email', 'phone', 'country', 'preferredLanguage', 'role', 'activeOrgId', 'digitalGuestId', 'consentAnalytics', 'consentMarketing', 'consentBiometricOptIn', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isNonEmptyStr(data.fullName, 120)
+        && isNonEmptyStr(data.email, 180)
+        && isOptStr(data, 'phone', 32)
+        && isOptStr(data, 'country', 64)
+        && data.preferredLanguage in ['en', 'fr', 'es', 'ja', 'ar']
+        && data.role in ['guest', 'staff', 'property_admin', 'org_owner', 'super_admin']
+        && isOptStr(data, 'activeOrgId', 128)
+        && isOptStr(data, 'digitalGuestId', 64)
+        && (!('consentAnalytics' in data) || data.consentAnalytics is bool)
+        && (!('consentMarketing' in data) || data.consentMarketing is bool)
+        && (!('consentBiometricOptIn' in data) || data.consentBiometricOptIn is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrganisation(data) {
+      return data.keys().hasAll(['name', 'country', 'currency', 'ownerId', 'ownerEmail', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'country', 'currency', 'ownerId', 'ownerEmail', 'status', 'createdAt', 'updatedAt'])
+        && isNonEmptyStr(data.name, 140)
+        && isNonEmptyStr(data.country, 80)
+        && isNonEmptyStr(data.currency, 6)
+        && isValidId(data.ownerId)
+        && isNonEmptyStr(data.ownerEmail, 180)
+        && data.status in ['active', 'suspended']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProperty(data) {
+      return data.keys().hasAll(['orgId', 'ownerId', 'name', 'type', 'city', 'country', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'ownerId', 'name', 'type', 'city', 'country', 'address', 'description', 'imageUrl', 'operatingHours', 'policies', 'rating', 'baseRate', 'currency', 'amenities', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.orgId)
+        && isValidId(data.ownerId)
+        && isNonEmptyStr(data.name, 140)
+        && data.type in ['hotel', 'resort', 'event_venue']
+        && isNonEmptyStr(data.city, 80)
+        && isNonEmptyStr(data.country, 80)
+        && isOptStr(data, 'address', 240)
+        && isOptStr(data, 'description', 1000)
+        && isOptStr(data, 'imageUrl', 500)
+        && isOptStr(data, 'operatingHours', 120)
+        && isOptStr(data, 'policies', 500)
+        && (!('rating' in data) || (data.rating is number && data.rating >= 0 && data.rating <= 5))
+        && (!('baseRate' in data) || (data.baseRate is number && data.baseRate >= 0))
+        && isOptStr(data, 'currency', 6)
+        && (!('amenities' in data) || isStringList(data.amenities, 16, 60))
+        && data.status in ['active', 'maintenance']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoom(data) {
+      return data.keys().hasAll(['orgId', 'ownerId', 'propertyId', 'roomNumber', 'category', 'ratePerNight', 'currency', 'status', 'housekeepingStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'ownerId', 'propertyId', 'roomNumber', 'floor', 'category', 'ratePerNight', 'currency', 'capacity', 'status', 'housekeepingStatus', 'currentGuestName', 'createdAt', 'updatedAt'])
+        && isValidId(data.orgId)
+        && isValidId(data.ownerId)
+        && isValidId(data.propertyId)
+        && isNonEmptyStr(data.roomNumber, 24)
+        && (!('floor' in data) || data.floor is number)
+        && isNonEmptyStr(data.category, 80)
+        && data.ratePerNight is number && data.ratePerNight >= 0
+        && isNonEmptyStr(data.currency, 6)
+        && (!('capacity' in data) || (data.capacity is number && data.capacity >= 1 && data.capacity <= 20))
+        && data.status in ['available', 'reserved', 'occupied', 'cleaning', 'maintenance', 'out_of_service']
+        && data.housekeepingStatus in ['clean', 'dirty', 'inspecting']
+        && isOptStr(data, 'currentGuestName', 120)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReservation(data) {
+      return data.keys().hasAll(['orgId', 'ownerId', 'userId', 'propertyId', 'propertyName', 'roomCategory', 'bookingRef', 'guestName', 'guestEmail', 'checkInDate', 'checkOutDate', 'guestsCount', 'totalAmount', 'currency', 'status', 'qrToken', 'paymentStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'ownerId', 'userId', 'propertyId', 'propertyName', 'roomId', 'roomNumber', 'roomCategory', 'bookingRef', 'guestName', 'guestEmail', 'guestPhone', 'checkInDate', 'checkOutDate', 'guestsCount', 'totalAmount', 'currency', 'status', 'checkInMethod', 'qrToken', 'specialRequests', 'paymentStatus', 'createdAt', 'updatedAt'])
+        && isValidId(data.orgId)
+        && isValidId(data.ownerId)
+        && isValidId(data.userId)
+        && isValidId(data.propertyId)
+        && isNonEmptyStr(data.propertyName, 140)
+        && isOptStr(data, 'roomId', 128)
+        && isOptStr(data, 'roomNumber', 24)
+        && isNonEmptyStr(data.roomCategory, 80)
+        && isNonEmptyStr(data.bookingRef, 32)
+        && isNonEmptyStr(data.guestName, 120)
+        && isNonEmptyStr(data.guestEmail, 180)
+        && isOptStr(data, 'guestPhone', 32)
+        && isNonEmptyStr(data.checkInDate, 32)
+        && isNonEmptyStr(data.checkOutDate, 32)
+        && data.guestsCount is number && data.guestsCount >= 1 && data.guestsCount <= 20
+        && data.totalAmount is number && data.totalAmount >= 0
+        && isNonEmptyStr(data.currency, 6)
+        && data.status in ['pending', 'confirmed', 'checked_in', 'completed', 'cancelled', 'no_show']
+        && isOptStr(data, 'checkInMethod', 40)
+        && isNonEmptyStr(data.qrToken, 120)
+        && isOptStr(data, 'specialRequests', 500)
+        && data.paymentStatus in ['unpaid', 'demo_paid', 'paid', 'refunded']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEvent(data) {
+      return data.keys().hasAll(['orgId', 'ownerId', 'propertyId', 'venueName', 'title', 'category', 'date', 'capacity', 'registeredCount', 'attendedCount', 'ticketPrice', 'currency', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'ownerId', 'propertyId', 'venueName', 'title', 'category', 'date', 'startTime', 'endTime', 'capacity', 'registeredCount', 'attendedCount', 'ticketPrice', 'currency', 'imageUrl', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.orgId)
+        && isValidId(data.ownerId)
+        && isValidId(data.propertyId)
+        && isNonEmptyStr(data.venueName, 140)
+        && isNonEmptyStr(data.title, 160)
+        && isNonEmptyStr(data.category, 60)
+        && isNonEmptyStr(data.date, 32)
+        && isOptStr(data, 'startTime', 20)
+        && isOptStr(data, 'endTime', 20)
+        && data.capacity is number && data.capacity >= 1
+        && data.registeredCount is number && data.registeredCount >= 0
+        && data.attendedCount is number && data.attendedCount >= 0
+        && data.ticketPrice is number && data.ticketPrice >= 0
+        && isNonEmptyStr(data.currency, 6)
+        && isOptStr(data, 'imageUrl', 500)
+        && data.status in ['upcoming', 'live', 'completed', 'cancelled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEventTicket(data) {
+      return data.keys().hasAll(['orgId', 'ownerId', 'eventId', 'eventTitle', 'propertyId', 'userId', 'attendeeName', 'attendeeEmail', 'tier', 'qrCode', 'checkedIn', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'ownerId', 'eventId', 'eventTitle', 'propertyId', 'userId', 'attendeeName', 'attendeeEmail', 'tier', 'qrCode', 'checkedIn', 'createdAt', 'updatedAt'])
+        && isValidId(data.orgId)
+        && isValidId(data.ownerId)
+        && isValidId(data.eventId)
+        && isNonEmptyStr(data.eventTitle, 160)
+        && isValidId(data.propertyId)
+        && isValidId(data.userId)
+        && isNonEmptyStr(data.attendeeName, 120)
+        && isNonEmptyStr(data.attendeeEmail, 180)
+        && data.tier in ['standard', 'vip', 'executive']
+        && isNonEmptyStr(data.qrCode, 120)
+        && data.checkedIn is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidServiceRequest(data) {
+      return data.keys().hasAll(['orgId', 'ownerId', 'propertyId', 'userId', 'guestName', 'roomNumber', 'category', 'title', 'priority', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'ownerId', 'propertyId', 'userId', 'guestName', 'roomNumber', 'category', 'title', 'notes', 'priority', 'status', 'assignedStaffName', 'createdAt', 'updatedAt'])
+        && isValidId(data.orgId)
+        && isValidId(data.ownerId)
+        && isValidId(data.propertyId)
+        && isValidId(data.userId)
+        && isNonEmptyStr(data.guestName, 120)
+        && isNonEmptyStr(data.roomNumber, 24)
+        && data.category in ['housekeeping', 'room_service', 'maintenance', 'spa', 'transport', 'concierge', 'amenity']
+        && isNonEmptyStr(data.title, 160)
+        && isOptStr(data, 'notes', 600)
+        && data.priority in ['standard', 'urgent', 'vip']
+        && data.status in ['pending', 'assigned', 'in_progress', 'completed']
+        && isOptStr(data, 'assignedStaffName', 120)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDiningOrder(data) {
+      return data.keys().hasAll(['orgId', 'ownerId', 'propertyId', 'userId', 'guestName', 'orderType', 'roomOrTable', 'itemsSummary', 'totalAmount', 'currency', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'ownerId', 'propertyId', 'userId', 'guestName', 'orderType', 'roomOrTable', 'itemsSummary', 'totalAmount', 'currency', 'dietaryNotes', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.orgId)
+        && isValidId(data.ownerId)
+        && isValidId(data.propertyId)
+        && isValidId(data.userId)
+        && isNonEmptyStr(data.guestName, 120)
+        && data.orderType in ['room_service', 'table_reservation']
+        && isNonEmptyStr(data.roomOrTable, 40)
+        && isNonEmptyStr(data.itemsSummary, 500)
+        && data.totalAmount is number && data.totalAmount >= 0
+        && isNonEmptyStr(data.currency, 6)
+        && isOptStr(data, 'dietaryNotes', 300)
+        && data.status in ['pending', 'preparing', 'served', 'completed', 'cancelled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStaffMember(data) {
+      return data.keys().hasAll(['orgId', 'ownerId', 'propertyId', 'fullName', 'email', 'department', 'designation', 'shift', 'attendanceStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'ownerId', 'propertyId', 'fullName', 'email', 'department', 'designation', 'shift', 'attendanceStatus', 'createdAt', 'updatedAt'])
+        && isValidId(data.orgId)
+        && isValidId(data.ownerId)
+        && isValidId(data.propertyId)
+        && isNonEmptyStr(data.fullName, 120)
+        && isNonEmptyStr(data.email, 180)
+        && data.department in ['Reception', 'Housekeeping', 'Restaurant', 'Kitchen', 'Security', 'Maintenance', 'Event Management', 'Administration']
+        && isNonEmptyStr(data.designation, 80)
+        && isNonEmptyStr(data.shift, 40)
+        && data.attendanceStatus in ['on_duty', 'off_duty', 'on_leave']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStaffTask(data) {
+      return data.keys().hasAll(['orgId', 'ownerId', 'propertyId', 'department', 'title', 'assigneeName', 'priority', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'ownerId', 'propertyId', 'department', 'title', 'assigneeName', 'priority', 'status', 'dueDate', 'createdAt', 'updatedAt'])
+        && isValidId(data.orgId)
+        && isValidId(data.ownerId)
+        && isValidId(data.propertyId)
+        && isNonEmptyStr(data.department, 60)
+        && isNonEmptyStr(data.title, 160)
+        && isNonEmptyStr(data.assigneeName, 120)
+        && data.priority in ['low', 'medium', 'high']
+        && data.status in ['open', 'in_progress', 'done']
+        && isOptStr(data, 'dueDate', 32)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInvoice(data) {
+      return data.keys().hasAll(['orgId', 'ownerId', 'propertyId', 'userId', 'guestName', 'invoiceNumber', 'subtotal', 'taxAmount', 'discountAmount', 'totalAmount', 'currency', 'paymentStatus', 'paymentMode', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'ownerId', 'propertyId', 'reservationId', 'userId', 'guestName', 'invoiceNumber', 'subtotal', 'taxAmount', 'discountAmount', 'totalAmount', 'currency', 'paymentStatus', 'paymentMode', 'createdAt', 'updatedAt'])
+        && isValidId(data.orgId)
+        && isValidId(data.ownerId)
+        && isValidId(data.propertyId)
+        && isOptStr(data, 'reservationId', 128)
+        && isValidId(data.userId)
+        && isNonEmptyStr(data.guestName, 120)
+        && isNonEmptyStr(data.invoiceNumber, 40)
+        && data.subtotal is number && data.subtotal >= 0
+        && data.taxAmount is number && data.taxAmount >= 0
+        && data.discountAmount is number && data.discountAmount >= 0
+        && data.totalAmount is number && data.totalAmount >= 0
+        && isNonEmptyStr(data.currency, 6)
+        && data.paymentStatus in ['unpaid', 'demo_paid', 'paid', 'refunded']
+        && data.paymentMode in ['demonstration', 'provider_pending']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['userId', 'type', 'title', 'body', 'read', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'orgId', 'type', 'title', 'body', 'read', 'createdAt'])
+        && isValidId(data.userId)
+        && isOptStr(data, 'orgId', 128)
+        && isNonEmptyStr(data.type, 40)
+        && isNonEmptyStr(data.title, 140)
+        && isNonEmptyStr(data.body, 400)
+        && data.read is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['actorUid', 'actorEmail', 'action', 'entityType', 'entityId', 'createdAt'])
+        && data.keys().hasOnly(['actorUid', 'actorEmail', 'action', 'entityType', 'entityId', 'orgId', 'createdAt'])
+        && isValidId(data.actorUid)
+        && isNonEmptyStr(data.actorEmail, 180)
+        && isNonEmptyStr(data.action, 80)
+        && isNonEmptyStr(data.entityType, 60)
+        && isNonEmptyStr(data.entityId, 128)
+        && isOptStr(data, 'orgId', 128)
+        && data.createdAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Match Blocks
+    // -------------------------------------------------------------------------
+
+    match /test/connection {
+      allow get: if true;
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isAdmin() || (isVerifiedUser() && request.auth.uid == adminId));
+      allow list: if isAdmin();
+      allow create, update, delete: if isValidId(adminId) && isBootstrappedAdmin();
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isVerifiedUser()
+        && request.auth.uid == userId
+        && isValidUserAccount(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().role == 'guest' || isBootstrappedAdmin());
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && isValidUserAccount(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            request.auth.uid == userId
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'country', 'preferredLanguage', 'activeOrgId', 'consentAnalytics', 'consentMarketing', 'consentBiometricOptIn', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && (isAdmin() || (isVerifiedUser() && request.auth.uid == userId));
+    }
+
+    match /organisations/{orgId} {
+      allow get: if isValidId(orgId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(orgId)
+        && isVerifiedUser()
+        && isValidOrganisation(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(orgId)
+        && isVerifiedUser()
+        && isValidOrganisation(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'country', 'currency', 'status', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(orgId) && isAdmin();
+    }
+
+    match /properties/{propertyId} {
+      allow get: if isValidId(propertyId) && isSignedIn();
+      allow list: if isSignedIn() && (resource.data.status == 'active' || resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(propertyId)
+        && isVerifiedUser()
+        && isValidProperty(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/organisations/$(incoming().orgId))
+        && (get(/databases/$(database)/documents/organisations/$(incoming().orgId)).data.ownerId == request.auth.uid || isAdmin());
+      allow update: if isValidId(propertyId)
+        && isVerifiedUser()
+        && isValidProperty(incoming())
+        && incoming().orgId == existing().orgId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'type', 'city', 'country', 'address', 'description', 'imageUrl', 'operatingHours', 'policies', 'rating', 'baseRate', 'currency', 'amenities', 'status', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(propertyId) && (isAdmin() || (isVerifiedUser() && existing().ownerId == request.auth.uid));
+    }
+
+    match /rooms/{roomId} {
+      allow get: if isValidId(roomId) && isSignedIn();
+      allow list: if isSignedIn() && (resource.data.status == 'available' || resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(roomId)
+        && isVerifiedUser()
+        && isValidRoom(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/properties/$(incoming().propertyId))
+        && (get(/databases/$(database)/documents/properties/$(incoming().propertyId)).data.ownerId == request.auth.uid || isAdmin());
+      allow update: if isValidId(roomId)
+        && isVerifiedUser()
+        && isValidRoom(incoming())
+        && incoming().orgId == existing().orgId
+        && incoming().ownerId == existing().ownerId
+        && incoming().propertyId == existing().propertyId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['roomNumber', 'floor', 'category', 'ratePerNight', 'currency', 'capacity', 'status', 'housekeepingStatus', 'currentGuestName', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(roomId) && (isAdmin() || (isVerifiedUser() && existing().ownerId == request.auth.uid));
+    }
+
+    match /reservations/{reservationId} {
+      allow get: if isValidId(reservationId) && isSignedIn() && (existing().userId == request.auth.uid || existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(reservationId)
+        && isVerifiedUser()
+        && isValidReservation(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status in ['pending', 'confirmed']
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/properties/$(incoming().propertyId));
+      allow update: if isValidId(reservationId)
+        && isVerifiedUser()
+        && isValidReservation(incoming())
+        && incoming().orgId == existing().orgId
+        && incoming().ownerId == existing().ownerId
+        && incoming().userId == existing().userId
+        && incoming().propertyId == existing().propertyId
+        && incoming().bookingRef == existing().bookingRef
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid
+            && !(existing().status in ['completed', 'cancelled'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['roomId', 'roomNumber', 'status', 'checkInMethod', 'paymentStatus', 'specialRequests', 'updatedAt'])
+          ) || (
+            existing().userId == request.auth.uid
+            && existing().status in ['pending', 'confirmed', 'checked_in']
+            && (
+              (incoming().status == 'cancelled' && existing().status in ['pending', 'confirmed'] && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+              (incoming().status == existing().status && incoming().diff(existing()).affectedKeys().hasOnly(['specialRequests', 'paymentStatus', 'updatedAt']) && incoming().paymentStatus in ['unpaid', 'demo_paid'])
+            )
+          )
+        );
+      allow delete: if isValidId(reservationId) && isAdmin();
+    }
+
+    match /events/{eventId} {
+      allow get: if isValidId(eventId) && isSignedIn();
+      allow list: if isSignedIn() && (resource.data.status in ['upcoming', 'live'] || resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(eventId)
+        && isVerifiedUser()
+        && isValidEvent(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/properties/$(incoming().propertyId));
+      allow update: if isValidId(eventId)
+        && isVerifiedUser()
+        && isValidEvent(incoming())
+        && incoming().orgId == existing().orgId
+        && incoming().ownerId == existing().ownerId
+        && incoming().propertyId == existing().propertyId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'venueName', 'date', 'startTime', 'endTime', 'capacity', 'registeredCount', 'attendedCount', 'ticketPrice', 'status', 'updatedAt'])
+          ) || (
+            incoming().registeredCount == existing().registeredCount + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['registeredCount', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(eventId) && (isAdmin() || (isVerifiedUser() && existing().ownerId == request.auth.uid));
+    }
+
+    match /event_tickets/{ticketId} {
+      allow get: if isValidId(ticketId) && isSignedIn() && (existing().userId == request.auth.uid || existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(ticketId)
+        && isVerifiedUser()
+        && isValidEventTicket(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().checkedIn == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/events/$(incoming().eventId));
+      allow update: if isValidId(ticketId)
+        && isVerifiedUser()
+        && isValidEventTicket(incoming())
+        && incoming().orgId == existing().orgId
+        && incoming().ownerId == existing().ownerId
+        && incoming().eventId == existing().eventId
+        && incoming().userId == existing().userId
+        && incoming().qrCode == existing().qrCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid
+            && existing().checkedIn == false
+            && incoming().diff(existing()).affectedKeys().hasOnly(['checkedIn', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(ticketId) && isAdmin();
+    }
+
+    match /service_requests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (existing().userId == request.auth.uid || existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(requestId)
+        && isVerifiedUser()
+        && isValidServiceRequest(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/properties/$(incoming().propertyId));
+      allow update: if isValidId(requestId)
+        && isVerifiedUser()
+        && isValidServiceRequest(incoming())
+        && incoming().orgId == existing().orgId
+        && incoming().ownerId == existing().ownerId
+        && incoming().userId == existing().userId
+        && incoming().propertyId == existing().propertyId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid
+            && existing().status != 'completed'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'assignedStaffName', 'priority', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    match /dining_orders/{orderId} {
+      allow get: if isValidId(orderId) && isSignedIn() && (existing().userId == request.auth.uid || existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(orderId)
+        && isVerifiedUser()
+        && isValidDiningOrder(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/properties/$(incoming().propertyId));
+      allow update: if isValidId(orderId)
+        && isVerifiedUser()
+        && isValidDiningOrder(incoming())
+        && incoming().orgId == existing().orgId
+        && incoming().ownerId == existing().ownerId
+        && incoming().userId == existing().userId
+        && incoming().propertyId == existing().propertyId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid
+            && !(existing().status in ['completed', 'cancelled'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          ) || (
+            existing().userId == request.auth.uid
+            && existing().status == 'pending'
+            && incoming().status == 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    match /staff_members/{staffId} {
+      allow get: if isValidId(staffId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(staffId)
+        && isVerifiedUser()
+        && isValidStaffMember(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/properties/$(incoming().propertyId));
+      allow update: if isValidId(staffId)
+        && isVerifiedUser()
+        && isValidStaffMember(incoming())
+        && incoming().orgId == existing().orgId
+        && incoming().ownerId == existing().ownerId
+        && incoming().propertyId == existing().propertyId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['department', 'designation', 'shift', 'attendanceStatus', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(staffId) && (isAdmin() || (isVerifiedUser() && existing().ownerId == request.auth.uid));
+    }
+
+    match /staff_tasks/{taskId} {
+      allow get: if isValidId(taskId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(taskId)
+        && isVerifiedUser()
+        && isValidStaffTask(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/properties/$(incoming().propertyId));
+      allow update: if isValidId(taskId)
+        && isVerifiedUser()
+        && isValidStaffTask(incoming())
+        && incoming().orgId == existing().orgId
+        && incoming().ownerId == existing().ownerId
+        && incoming().propertyId == existing().propertyId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'priority', 'assigneeName', 'dueDate', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(taskId) && (isAdmin() || (isVerifiedUser() && existing().ownerId == request.auth.uid));
+    }
+
+    match /invoices/{invoiceId} {
+      allow get: if isValidId(invoiceId) && isSignedIn() && (existing().userId == request.auth.uid || existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(invoiceId)
+        && isVerifiedUser()
+        && isValidInvoice(incoming())
+        && (incoming().userId == request.auth.uid || incoming().ownerId == request.auth.uid || isAdmin())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/properties/$(incoming().propertyId));
+      allow update: if isValidId(invoiceId)
+        && isVerifiedUser()
+        && isValidInvoice(incoming())
+        && incoming().orgId == existing().orgId
+        && incoming().ownerId == existing().ownerId
+        && incoming().userId == existing().userId
+        && incoming().propertyId == existing().propertyId
+        && incoming().invoiceNumber == existing().invoiceNumber
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            (existing().ownerId == request.auth.uid || existing().userId == request.auth.uid)
+            && !(existing().paymentStatus in ['paid', 'refunded'])
+            && incoming().paymentStatus in ['unpaid', 'demo_paid']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'paymentMode', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(invoiceId) && isAdmin();
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(notificationId)
+        && isVerifiedUser()
+        && isValidNotification(incoming())
+        && (incoming().userId == request.auth.uid || isAdmin())
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(notificationId)
+        && isVerifiedUser()
+        && isValidNotification(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && (existing().userId == request.auth.uid || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if isValidId(notificationId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    match /audit_logs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(logId)
+        && isVerifiedUser()
+        && isValidAuditLog(incoming())
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

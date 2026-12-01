@@ -1,0 +1,321 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Authenticated EVENTORA / Guestora user account with isolated PII and role metadata.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "country": { "type": "string", "maxLength": 64 },
+        "preferredLanguage": { "type": "string", "enum": ["en", "fr", "es", "ja", "ar"] },
+        "role": { "type": "string", "enum": ["guest", "staff", "property_admin", "org_owner", "super_admin"] },
+        "activeOrgId": { "type": "string", "maxLength": 128 },
+        "digitalGuestId": { "type": "string", "maxLength": 64 },
+        "consentAnalytics": { "type": "boolean" },
+        "consentMarketing": { "type": "boolean" },
+        "consentBiometricOptIn": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "email", "role", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "Organisation": {
+      "title": "Organisation",
+      "description": "Multi-tenant hospitality group owning one or more properties.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "country": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "currency": { "type": "string", "minLength": 3, "maxLength": 6 },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerEmail": { "type": "string", "maxLength": 180 },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "country", "currency", "ownerId", "ownerEmail", "status", "createdAt", "updatedAt"]
+    },
+    "Property": {
+      "title": "Property",
+      "description": "Hotel, resort, or event venue managed under an organisation.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "type": { "type": "string", "enum": ["hotel", "resort", "event_venue"] },
+        "city": { "type": "string", "maxLength": 80 },
+        "country": { "type": "string", "maxLength": 80 },
+        "address": { "type": "string", "maxLength": 240 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "operatingHours": { "type": "string", "maxLength": 120 },
+        "policies": { "type": "string", "maxLength": 500 },
+        "rating": { "type": "number" },
+        "baseRate": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 6 },
+        "amenities": { "type": "array" },
+        "status": { "type": "string", "enum": ["active", "maintenance"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "ownerId", "name", "type", "city", "country", "status", "createdAt", "updatedAt"]
+    },
+    "Room": {
+      "title": "Room",
+      "description": "Room unit and operational status within a property.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "propertyId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "roomNumber": { "type": "string", "maxLength": 24 },
+        "floor": { "type": "number" },
+        "category": { "type": "string", "maxLength": 80 },
+        "ratePerNight": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 6 },
+        "capacity": { "type": "number" },
+        "status": { "type": "string", "enum": ["available", "reserved", "occupied", "cleaning", "maintenance", "out_of_service"] },
+        "housekeepingStatus": { "type": "string", "enum": ["clean", "dirty", "inspecting"] },
+        "currentGuestName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "ownerId", "propertyId", "roomNumber", "category", "ratePerNight", "currency", "status", "housekeepingStatus", "createdAt", "updatedAt"]
+    },
+    "Reservation": {
+      "title": "Reservation",
+      "description": "Guest stay reservation with digital check-in/check-out state and QR token.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "propertyId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "propertyName": { "type": "string", "maxLength": 140 },
+        "roomId": { "type": "string", "maxLength": 128 },
+        "roomNumber": { "type": "string", "maxLength": 24 },
+        "roomCategory": { "type": "string", "maxLength": 80 },
+        "bookingRef": { "type": "string", "maxLength": 32 },
+        "guestName": { "type": "string", "maxLength": 120 },
+        "guestEmail": { "type": "string", "maxLength": 180 },
+        "guestPhone": { "type": "string", "maxLength": 32 },
+        "checkInDate": { "type": "string", "maxLength": 32 },
+        "checkOutDate": { "type": "string", "maxLength": 32 },
+        "guestsCount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 6 },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "checked_in", "completed", "cancelled", "no_show"] },
+        "checkInMethod": { "type": "string", "maxLength": 40 },
+        "qrToken": { "type": "string", "maxLength": 120 },
+        "specialRequests": { "type": "string", "maxLength": 500 },
+        "paymentStatus": { "type": "string", "enum": ["unpaid", "demo_paid", "paid", "refunded"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "ownerId", "userId", "propertyId", "propertyName", "roomCategory", "bookingRef", "guestName", "guestEmail", "checkInDate", "checkOutDate", "guestsCount", "totalAmount", "currency", "status", "qrToken", "paymentStatus", "createdAt", "updatedAt"]
+    },
+    "HospitalityEvent": {
+      "title": "HospitalityEvent",
+      "description": "Hospitality summit, gala, or venue event with capacity and attendance metrics.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "propertyId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "venueName": { "type": "string", "maxLength": 140 },
+        "title": { "type": "string", "maxLength": 160 },
+        "category": { "type": "string", "maxLength": 60 },
+        "date": { "type": "string", "maxLength": 32 },
+        "startTime": { "type": "string", "maxLength": 20 },
+        "endTime": { "type": "string", "maxLength": 20 },
+        "capacity": { "type": "number" },
+        "registeredCount": { "type": "number" },
+        "attendedCount": { "type": "number" },
+        "ticketPrice": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 6 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["upcoming", "live", "completed", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "ownerId", "propertyId", "venueName", "title", "category", "date", "capacity", "registeredCount", "attendedCount", "ticketPrice", "currency", "status", "createdAt", "updatedAt"]
+    },
+    "EventTicket": {
+      "title": "EventTicket",
+      "description": "Registered guest event pass with QR verification state.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "eventId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "eventTitle": { "type": "string", "maxLength": 160 },
+        "propertyId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "attendeeName": { "type": "string", "maxLength": 120 },
+        "attendeeEmail": { "type": "string", "maxLength": 180 },
+        "tier": { "type": "string", "enum": ["standard", "vip", "executive"] },
+        "qrCode": { "type": "string", "maxLength": 120 },
+        "checkedIn": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "ownerId", "eventId", "eventTitle", "propertyId", "userId", "attendeeName", "attendeeEmail", "tier", "qrCode", "checkedIn", "createdAt", "updatedAt"]
+    },
+    "ServiceRequest": {
+      "title": "ServiceRequest",
+      "description": "Guestora service request tracked through completion.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "propertyId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "guestName": { "type": "string", "maxLength": 120 },
+        "roomNumber": { "type": "string", "maxLength": 24 },
+        "category": { "type": "string", "enum": ["housekeeping", "room_service", "maintenance", "spa", "transport", "concierge", "amenity"] },
+        "title": { "type": "string", "maxLength": 160 },
+        "notes": { "type": "string", "maxLength": 600 },
+        "priority": { "type": "string", "enum": ["standard", "urgent", "vip"] },
+        "status": { "type": "string", "enum": ["pending", "assigned", "in_progress", "completed"] },
+        "assignedStaffName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "ownerId", "propertyId", "userId", "guestName", "roomNumber", "category", "title", "priority", "status", "createdAt", "updatedAt"]
+    },
+    "DiningOrder": {
+      "title": "DiningOrder",
+      "description": "Restaurant dining reservation or room-service culinary order.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "propertyId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "guestName": { "type": "string", "maxLength": 120 },
+        "orderType": { "type": "string", "enum": ["room_service", "table_reservation"] },
+        "roomOrTable": { "type": "string", "maxLength": 40 },
+        "itemsSummary": { "type": "string", "maxLength": 500 },
+        "totalAmount": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 6 },
+        "dietaryNotes": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["pending", "preparing", "served", "completed", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "ownerId", "propertyId", "userId", "guestName", "orderType", "roomOrTable", "itemsSummary", "totalAmount", "currency", "status", "createdAt", "updatedAt"]
+    },
+    "StaffMember": {
+      "title": "StaffMember",
+      "description": "Hospitality employee assigned to a property and department.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "propertyId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 180 },
+        "department": { "type": "string", "enum": ["Reception", "Housekeeping", "Restaurant", "Kitchen", "Security", "Maintenance", "Event Management", "Administration"] },
+        "designation": { "type": "string", "maxLength": 80 },
+        "shift": { "type": "string", "maxLength": 40 },
+        "attendanceStatus": { "type": "string", "enum": ["on_duty", "off_duty", "on_leave"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "ownerId", "propertyId", "fullName", "email", "department", "designation", "shift", "attendanceStatus", "createdAt", "updatedAt"]
+    },
+    "StaffTask": {
+      "title": "StaffTask",
+      "description": "Operational task allocated to hospitality staff.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "propertyId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "department": { "type": "string", "maxLength": 60 },
+        "title": { "type": "string", "maxLength": 160 },
+        "assigneeName": { "type": "string", "maxLength": 120 },
+        "priority": { "type": "string", "enum": ["low", "medium", "high"] },
+        "status": { "type": "string", "enum": ["open", "in_progress", "done"] },
+        "dueDate": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "ownerId", "propertyId", "department", "title", "assigneeName", "priority", "status", "createdAt", "updatedAt"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Folio invoice with tax, discount, and transparent demonstration vs provider payment status.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "propertyId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reservationId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "guestName": { "type": "string", "maxLength": 120 },
+        "invoiceNumber": { "type": "string", "maxLength": 40 },
+        "subtotal": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "discountAmount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 6 },
+        "paymentStatus": { "type": "string", "enum": ["unpaid", "demo_paid", "paid", "refunded"] },
+        "paymentMode": { "type": "string", "enum": ["demonstration", "provider_pending"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "ownerId", "propertyId", "userId", "guestName", "invoiceNumber", "subtotal", "taxAmount", "discountAmount", "totalAmount", "currency", "paymentStatus", "paymentMode", "createdAt", "updatedAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "In-app notification for guests, staff, or administrators.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orgId": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "maxLength": 40 },
+        "title": { "type": "string", "maxLength": 140 },
+        "body": { "type": "string", "maxLength": 400 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "title", "body", "read", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable security and operations audit record.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorEmail": { "type": "string", "maxLength": 180 },
+        "action": { "type": "string", "maxLength": 80 },
+        "entityType": { "type": "string", "maxLength": 60 },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "orgId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorEmail", "action", "entityType", "entityId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserAccount" }, "description": "User account profiles and privacy consents." },
+    "/organisations/{orgId}": { "schema": { "$ref": "#/entities/Organisation" }, "description": "Hospitality organisations." },
+    "/properties/{propertyId}": { "schema": { "$ref": "#/entities/Property" }, "description": "Hotels, resorts, and event venues." },
+    "/rooms/{roomId}": { "schema": { "$ref": "#/entities/Room" }, "description": "Property room inventory and live status." },
+    "/reservations/{reservationId}": { "schema": { "$ref": "#/entities/Reservation" }, "description": "Guest stay bookings and digital check-in/out." },
+    "/events/{eventId}": { "schema": { "$ref": "#/entities/HospitalityEvent" }, "description": "Conferences, galas, and venue events." },
+    "/event_tickets/{ticketId}": { "schema": { "$ref": "#/entities/EventTicket" }, "description": "Guest event QR tickets." },
+    "/service_requests/{requestId}": { "schema": { "$ref": "#/entities/ServiceRequest" }, "description": "Guestora housekeeping, maintenance, spa, and concierge requests." },
+    "/dining_orders/{orderId}": { "schema": { "$ref": "#/entities/DiningOrder" }, "description": "Restaurant table bookings and room service orders." },
+    "/staff_members/{staffId}": { "schema": { "$ref": "#/entities/StaffMember" }, "description": "Department staff roster and shifts." },
+    "/staff_tasks/{taskId}": { "schema": { "$ref": "#/entities/StaffTask" }, "description": "Assigned hospitality operations tasks." },
+    "/invoices/{invoiceId}": { "schema": { "$ref": "#/entities/Invoice" }, "description": "Guest billing folios and invoices." },
+    "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/NotificationItem" }, "description": "User notifications." },
+    "/audit_logs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Immutable system audit logs." }
+  }
+}

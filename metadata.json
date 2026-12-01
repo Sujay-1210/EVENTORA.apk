@@ -1,0 +1,6 @@
+{
+  "name": "EVENTORA",
+  "description": "International hospitality management ecosystem and Guestora guest experience platform uniting hotels, resorts, venues, digital check-in, dining, staff operations, and analytics.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

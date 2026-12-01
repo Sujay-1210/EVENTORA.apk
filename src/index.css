@@ -1,0 +1,56 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --eventora-navy: #14243A;
+    --eventora-gold: #C9A96E;
+    --eventora-ivory: #F8F7F3;
+    --eventora-surface: #FFFFFF;
+    --eventora-muted-bg: #F1F2F4;
+    --eventora-text: #182333;
+    --eventora-text-secondary: #78818D;
+    --eventora-success: #23865B;
+    --eventora-warning: #E4A13A;
+    --eventora-error: #D94B4B;
+  }
+
+  .dark {
+    --eventora-navy: #0B131E;
+    --eventora-gold: #D4B47B;
+    --eventora-ivory: #0E1726;
+    --eventora-surface: #142033;
+    --eventora-muted-bg: #1A283E;
+    --eventora-text: #F4F3EE;
+    --eventora-text-secondary: #9CA7B8;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: var(--eventora-ivory);
+    color: var(--eventora-text);
+  }
+
+  h1, h2, .font-display {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    text-wrap: balance;
+  }
+
+  .font-mono-tabular {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Subtle horizontal scrollbar hiding for curated carousels */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
